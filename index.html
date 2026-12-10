@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Для Елизаветы ♥</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #050509;
+            overflow: hidden;
+            font-family: Consolas, "Courier New", monospace;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #fs-btn {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(255, 192, 222, 0.12);
+            color: rgba(255, 192, 222, 0.75);
+            border: 1px solid rgba(255, 192, 222, 0.3);
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: opacity 0.4s, background 0.3s;
+            z-index: 10;
+        }
+        #fs-btn:hover {
+            background: rgba(255, 192, 222, 0.25);
+        }
+    </style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<button id="fs-btn" title="На весь экран">⛶ На весь экран</button>
+
+<script>
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+const fsBtn = document.getElementById('fs-btn');
+
+fsBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        fsBtn.style.opacity = '0';
+        setTimeout(() => fsBtn.style.display = 'none', 400);
+    }
+});
+
+let WIDTH = window.innerWidth;
+let HEIGHT = window.innerHeight;
+let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+const LINE_1 = "ЕЛИЗАВЕТА, ТЫ МОЯ МЕЛОДИЯ";
+const LINE_2 = "ТЫ ТА, РАДИ КОТОРОЙ БЬЁТСЯ МОЁ СЕРДЦЕ";
+const CAPTION_2 = "ВСЕ МОИ МЫСЛИ ТОЛЬКО О ТЕБЕ, ЕЛИЗАВЕТА";
+
+const CODE_SNIPPETS = [
+    "ЕЛИЗАВЕТА", "const love = Infinity;", "while(alive) { dream(you); }",
+    "return my_heart;", "if (you) { world.glow(); }", "soul.symphony()",
+    "import { tenderness } from 'heart';", "let pulse = 120;", "01001100"
+];
+const FULL_TEXT = CODE_SNIPPETS.join("   ");
+
+// Пастельный нежно-розовый цвет (H=331, S=25% -> hsl(331, 100%, 88%))
+const SOFT_PINK_HUE = 331;
+const SOFT_PINK_SAT = 100;
+
+function softPink(alpha = 1.0, lightness = 88) {
+    return `hsla(${SOFT_PINK_HUE}, ${SOFT_PINK_SAT}%, ${lightness}%, ${alpha})`;
+}
+
+// Слой для мягкого Bloom-свечения
+const glowCanvas = document.createElement('canvas');
+const glowCtx = glowCanvas.getContext('2d');
+
+let stars = [];
+let snowflakes = [];
+let floatingHearts = [];
+let fallingHearts2 = [];
+let twinkles2 = [];
+let orbitParticles = [];
+let sparks = [];
+let musicNotes = [];
+
+let textPoints = [];
+let caption2Points = [];
+let violinPoints = [];
+let bowPoints = [];
+let heartPoints = [];
+
+let VIOLIN_SCALE = 0;
+let contactX = 0;
+let contactY = 0;
+let cosB = 1;
+let sinB = 0;
+let HEART_SCALE = 0;
+
+function initScene() {
+    WIDTH = window.innerWidth;
+    HEIGHT = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = WIDTH * DPR;
+    canvas.height = HEIGHT * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    // Уменьшенный в 5 раз буфер для быстрого и плавного Bloom-эффекта
+    glowCanvas.width = Math.max(1, Math.floor(WIDTH / 5));
+    glowCanvas.height = Math.max(1, Math.floor(HEIGHT / 5));
+
+    const isPortrait = HEIGHT > WIDTH;
+
+    // 1. Звёзды
+    stars = Array.from({ length: 180 }, () => ({
+        x: (Math.random() - 0.5) * WIDTH * 2.4,
+        y: (Math.random() - 0.5) * HEIGHT * 2.4,
+        z: Math.random() * 920 + 80
+    }));
+
+    // 2. Снегопад
+    snowflakes = Array.from({ length: 170 }, () => ({
+        x: Math.random() * WIDTH,
+        y: Math.random() * HEIGHT,
+        speedY: 1.1 + Math.random() * 2.3,
+        drift: 0.3 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.015 + Math.random() * 0.025,
+        radius: [1, 1.5, 2, 2.8][Math.floor(Math.random() * 4)],
+        alpha: 0.45 + Math.random() * 0.45
+    }));
+
+    // 3. Парящие сердечки (1 слайд)
+    floatingHearts = Array.from({ length: 34 }, () => ({
+        x: WIDTH * (0.05 + Math.random() * 0.9),
+        y: Math.random() * HEIGHT,
+        speedY: 0.8 + Math.random() * 1.2,
+        sway: Math.random() * Math.PI * 2,
+        size: 14 + Math.floor(Math.random() * 8),
+        char: ["♥", "♡", "❤"][Math.floor(Math.random() * 3)]
+    }));
+
+    // 4. Падающие маленькие сердечки (2 слайд)
+    fallingHearts2 = Array.from({ length: 110 }, () => ({
+        x: WIDTH * (0.02 + Math.random() * 0.96),
+        y: -Math.random() * HEIGHT,
+        speedY: 1.5 + Math.random() * 2.6,
+        drift: 0.5 + Math.random() * 1.3,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.02 + Math.random() * 0.03,
+        size: 12 + Math.floor(Math.random() * 12),
+        alpha: 0.45 + Math.random() * 0.55,
+        char: ["♥", "♡", "❤", "❥", "❣"][Math.floor(Math.random() * 5)]
+    }));
+
+    // 5. Мерцающие звёздочки-блики (2 слайд)
+    twinkles2 = Array.from({ length: 55 }, () => ({
+        x: WIDTH * (0.04 + Math.random() * 0.92),
+        y: HEIGHT * (0.04 + Math.random() * 0.92),
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.04 + Math.random() * 0.05,
+        size: 12 + Math.floor(Math.random() * 10),
+        char: ["✦", "✧", "*", "+"][Math.floor(Math.random() * 4)]
+    }));
+
+    // 6. Орбитальные частицы вокруг сердца
+    const minDim = Math.min(WIDTH, HEIGHT);
+    orbitParticles = Array.from({ length: 135 }, () => ({
+        angle: Math.random() * Math.PI * 2,
+        radius: minDim * (0.32 + Math.random() * 0.18),
+        yOffset: (Math.random() - 0.5) * minDim * 0.60,
+        speed: (0.014 + Math.random() * 0.020) * (Math.random() < 0.5 ? -1 : 1),
+        size: 2.0 + Math.random() * 2.2,
+        tilt: (Math.random() - 0.5) * 0.84
+    }));
+
+    // 7. Генерация крупных, но воздушных (нежирных) 3D-надписей
+    textPoints = [];
+    caption2Points = [];
+
+    function build3DTextLine(textStr, widthRatio, heightMult, yOffset, targetList, progOffset = 0.0) {
+        const off = document.createElement('canvas');
+        const octx = off.getContext('2d');
+        const fontSize = 54;
+        octx.font = `normal ${fontSize}px Consolas, "Courier New", monospace`;
+        const metrics = octx.measureText(textStr);
+        const tw = Math.ceil(metrics.width) + 10;
+        const th = Math.ceil(fontSize * 1.35);
+
+        off.width = tw;
+        off.height = th;
+        octx.fillStyle = '#000';
+        octx.fillRect(0, 0, tw, th);
+        octx.font = `normal ${fontSize}px Consolas, "Courier New", monospace`;
+        octx.fillStyle = '#fff';
+        octx.textBaseline = 'middle';
+        octx.fillText(textStr, 5, th / 2);
+
+        const imgData = octx.getImageData(0, 0, tw, th).data;
+        const sxScale = (WIDTH * widthRatio) / tw;
+        const syScale = sxScale * heightMult;
+        const step = 4; // Разреженный шаг, чтобы буквы не казались жирными
+
+        for (let py = 0; py < th; py += step) {
+            for (let px = 0; px < tw; px += step) {
+                const idx = (py * tw + px) * 4;
+                if (imgData[idx] > 145) {
+                    const prog = Math.min(1.0, progOffset + (px / tw) * 0.85);
+                    const wx = (px - tw / 2) * sxScale;
+                    const wy = (py - th / 2) * syScale + yOffset;
+                    const angE = Math.random() * Math.PI * 2;
+                    const spdE = 300 + Math.random() * 650;
+                    targetList.push({
+                        x: wx,
+                        y: wy,
+                        z: 0,
+                        prog: prog,
+                        vx: Math.cos(angE) * spdE,
+                        vy: Math.sin(angE) * spdE,
+                        vz: (Math.random() - 0.5) * 800,
+                        charIdx: (Math.floor(px / step) + Math.floor(py / step)) % FULL_TEXT.length
+                    });
+                }
+            }
+        }
+    }
+
+    const hMult = isPortrait ? 1.35 : 1.75;
+    build3DTextLine(LINE_1, 1.02, hMult, -HEIGHT * 0.36, textPoints, 0.0);
+    build3DTextLine(LINE_2, 1.05, hMult * 1.03, -HEIGHT * 0.18, textPoints, 0.10);
+    build3DTextLine(CAPTION_2, 1.04, hMult * 1.02, HEIGHT * 0.41, caption2Points, 0.0);
+
+    // 8. Растянутая 3D-скрипка + правильно поставленный смычок
+    violinPoints = [];
+    bowPoints = [];
+
+    VIOLIN_SCALE = minDim * (isPortrait ? 0.34 : 0.40);
+    const VIOLIN_STRETCH_X = 1.48;
+    const violinYShift = HEIGHT * 0.24;
+    const violinXShift = -WIDTH * 0.04;
+    const angV = 0.36;
+    const cosV = Math.cos(angV);
+    const sinV = Math.sin(angV);
+
+    function addVPt(lx, ly, lz, char, valBoost = 1.0) {
+        const slx = lx * VIOLIN_STRETCH_X;
+        const rx = slx * cosV - ly * sinV + violinXShift;
+        const ry = slx * sinV + ly * cosV + violinYShift;
+        const progV = Math.max(0.0, Math.min(1.0, (rx / (VIOLIN_SCALE * 2.4)) + 0.5));
+        const angE = Math.random() * Math.PI * 2;
+        const spdE = 280 + Math.random() * 640;
+        violinPoints.push({
+            x: rx,
+            y: ry,
+            z: lz,
+            prog: progV,
+            vx: Math.cos(angE) * spdE,
+            vy: Math.sin(angE) * spdE,
+            vz: (Math.random() - 0.5) * 700,
+            char: char,
+            valBoost: valBoost
+        });
+    }
+
+    function getViolinHalfWidth(t) {
+        if (t < -1.0 || t > 1.0) return 0.0;
+        const lower = 0.52 * Math.exp(-Math.pow(t + 0.52, 2) / 0.15);
+        const upper = 0.42 * Math.exp(-Math.pow(t - 0.55, 2) / 0.14);
+        const waist = 0.16 * Math.exp(-Math.pow(t, 2) / 0.045);
+        const c1 = 0.052 * Math.exp(-Math.pow(t + 0.22, 2) / 0.0022);
+        const c2 = 0.052 * Math.exp(-Math.pow(t - 0.24, 2) / 0.0022);
+        const cap = Math.sqrt(Math.max(0.0, 1.0 - Math.pow(t, 6)));
+        return (lower + upper + waist + c1 + c2) * cap;
+    }
+
+    const bodyLen = 0.72 * VIOLIN_SCALE;
+    const stepXV = Math.max(8.5, VIOLIN_SCALE * 0.028);
+    const stepYV = Math.max(9.0, VIOLIN_SCALE * 0.032);
+
+    for (let lxCurr = -bodyLen; lxCurr <= bodyLen; lxCurr += stepXV) {
+        const t = lxCurr / bodyLen;
+        const hw = getViolinHalfWidth(t) * VIOLIN_SCALE;
+        if (hw > 4.0) {
+            for (let lyCurr = -hw; lyCurr <= hw; lyCurr += stepYV) {
+                const u = lyCurr / hw;
+                const fCenterU = 0.48;
+                const isFStem = (-0.19 < t && t < 0.19) && (Math.abs(Math.abs(u) - fCenterU) < 0.045);
+                const isFTop = Math.hypot(t - 0.18, Math.abs(u) - 0.53) < 0.058;
+                const isFBot = Math.hypot(t + 0.18, Math.abs(u) - 0.43) < 0.062;
+                const inChinrest = (-0.92 < t && t < -0.52) && (-0.88 < u && u < -0.10) &&
+                    (Math.pow((t + 0.72) / 0.20, 2) + Math.pow((u + 0.49) / 0.39, 2) < 1.0);
+
+                const arch = Math.sqrt(Math.max(0.0, 1.0 - u * u)) * 0.095 * VIOLIN_SCALE;
+
+                if (isFStem || isFTop || isFBot) continue;
+                if (Math.abs(u) > 0.85 || Math.abs(t) > 0.955) {
+                    addVPt(lxCurr, lyCurr, -arch * 0.7, "#", 1.2);
+                    addVPt(lxCurr, lyCurr, arch, "#", 1.2);
+                } else if (Math.abs(u) > 0.75 || Math.abs(t) > 0.90) {
+                    addVPt(lxCurr, lyCurr, arch, ":", 1.1);
+                } else if (inChinrest) {
+                    addVPt(lxCurr, lyCurr, arch + 0.025 * VIOLIN_SCALE, "@", 0.92);
+                } else {
+                    const charWood = Math.floor((lxCurr + lyCurr) / stepYV) % 2 === 0 ? "~" : "=";
+                    addVPt(lxCurr, lyCurr, arch, charWood, 0.95);
+                }
+            }
+        }
+    }
+
+    // Подгрифник
+    for (let it = 0; it < 18; it++) {
+        const tt = it / 17.0;
+        const lx = (-0.68 + tt * 0.38) * VIOLIN_SCALE;
+        const twTail = (0.028 + tt * 0.055) * VIOLIN_SCALE;
+        for (let iu = 0; iu < 3; iu++) {
+            const u = -1.0 + 1.0 * iu;
+            addVPt(lx, u * twTail, 0.115 * VIOLIN_SCALE, it === 17 ? "H" : "=", 1.1);
+        }
+    }
+
+    // Подставка
+    for (let ibU = 0; ibU < 9; ibU++) {
+        const u = -1.0 + (2.0 / 8.0) * ibU;
+        addVPt(0.0, u * 0.105 * VIOLIN_SCALE, 0.14 * VIOLIN_SCALE, "M", 1.3);
+    }
+
+    // Гриф, колки и завиток
+    const neckSteps = 46;
+    for (let ineck = 0; ineck < neckSteps; ineck++) {
+        const nt = ineck / (neckSteps - 1);
+        const lx = (0.14 + nt * 1.26) * VIOLIN_SCALE;
+        const neckW = (0.095 - nt * 0.042) * VIOLIN_SCALE;
+
+        if (nt < 0.75) {
+            for (let iu = 0; iu < 3; iu++) {
+                const u = -1.0 + 1.0 * iu;
+                addVPt(lx, u * neckW, 0.118 * VIOLIN_SCALE, Math.abs(u) > 0.8 ? "=" : "-", 0.92);
+            }
+        } else if (nt < 0.89) {
+            for (const uSide of [-1.0, 1.0]) {
+                addVPt(lx, uSide * neckW * 1.15, 0.105 * VIOLIN_SCALE, "[", 1.15);
+            }
+            if ([35, 37, 38, 40].includes(ineck)) {
+                const side = ineck % 2 === 0 ? 1 : -1;
+                for (let pExt = 1; pExt < 5; pExt++) {
+                    addVPt(lx, side * (neckW + pExt * 0.025 * VIOLIN_SCALE), 0.105 * VIOLIN_SCALE, pExt === 4 ? "O" : "-", 1.25);
+                }
+            }
+        } else {
+            const scrollAng = (nt - 0.89) * 65.0;
+            for (const sz of [-0.035 * VIOLIN_SCALE, 0.035 * VIOLIN_SCALE]) {
+                const lyS = Math.sin(scrollAng) * 0.038 * VIOLIN_SCALE;
+                const lxS = lx + Math.cos(scrollAng) * 0.025 * VIOLIN_SCALE;
+                addVPt(lxS, lyS, 0.105 * VIOLIN_SCALE + sz, "@", 1.3);
+            }
+        }
+    }
+
+    // 4 струны
+    const stringSteps = 58;
+    for (let sIdx = 0; sIdx < 4; sIdx++) {
+        const sNorm = -0.75 + 0.5 * sIdx;
+        for (let isStep = 0; isStep < stringSteps; isStep++) {
+            const st = isStep / (stringSteps - 1);
+            const lx = (-0.32 + st * 1.54) * VIOLIN_SCALE;
+            const spread = (0.072 - st * 0.034) * VIOLIN_SCALE;
+            const ly = sNorm * spread;
+            const lz = (0.128 + 0.016 * Math.exp(-Math.pow(lx, 2) / (0.04 * VIOLIN_SCALE * VIOLIN_SCALE))) * VIOLIN_SCALE;
+            addVPt(lx, ly, lz, "-", 1.35);
+        }
+    }
+
+    // Смычок
+    const bowLen = VIOLIN_SCALE * 2.45;
+    const bowSteps = 76;
+    const angBow = angV - Math.PI / 2 + 0.18;
+    cosB = Math.cos(angBow);
+    sinB = Math.sin(angBow);
+
+    const contactLx = 0.12 * VIOLIN_SCALE * VIOLIN_STRETCH_X;
+    contactX = contactLx * cosV + violinXShift;
+    contactY = contactLx * sinV + violinYShift;
+
+    const bowOffsetX = contactX - cosB * (bowLen * 0.28);
+    const bowOffsetY = contactY - sinB * (bowLen * 0.28);
+
+    function addBPt(bx, by, bz, char, valBoost = 1.0) {
+        const rx = bx * cosB - by * sinB + bowOffsetX;
+        const ry = bx * sinB + by * cosB + bowOffsetY;
+        const progB = Math.max(0.0, Math.min(1.0, (rx / (VIOLIN_SCALE * 2.5)) + 0.5));
+        const angE = Math.random() * Math.PI * 2;
+        const spdE = 280 + Math.random() * 640;
+        bowPoints.push({
+            x: rx,
+            y: ry,
+            z: bz,
+            prog: progB,
+            vx: Math.cos(angE) * spdE,
+            vy: Math.sin(angE) * spdE,
+            vz: (Math.random() - 0.5) * 700,
+            char: char,
+            valBoost: valBoost
+        });
+    }
+
+    for (let ibow = 0; ibow < bowSteps; ibow++) {
+        const bt = -0.5 + (ibow / (bowSteps - 1));
+        const bx = bt * bowLen;
+        const camber = -0.044 * VIOLIN_SCALE * Math.cos(bt * Math.PI);
+        const stickY = -0.058 * VIOLIN_SCALE - camber;
+        const hairY = 0.016 * VIOLIN_SCALE;
+        const bz = 0.18 * VIOLIN_SCALE;
+
+        addBPt(bx, stickY, bz, Math.abs(bt) < 0.42 ? "=" : "/", 1.1);
+        if (-0.43 < bt && bt < 0.46) addBPt(bx, hairY, bz, ".", 1.35);
+        if (-0.47 <= bt && bt <= -0.37) {
+            for (let fy = 0; fy < 3; fy++) {
+                const wy = stickY + (fy / 2.0) * (hairY - stickY);
+                addBPt(bx, wy, bz, "#", 1.05);
+            }
+        }
+        if (bt < -0.47) addBPt(bx, stickY + 0.02 * VIOLIN_SCALE, bz, "O", 1.3);
+        if (bt >= 0.45) {
+            for (let ty = 0; ty < 3; ty++) {
+                const wy = stickY + (ty / 2.0) * (hairY - stickY);
+                addBPt(bx, wy, bz, ">", 1.3);
+            }
+        }
+    }
+
+    // 9. Увеличенное 3D-сердце
+    heartPoints = [];
+    HEART_SCALE = minDim * (isPortrait ? 0.30 : 0.33);
+    const yLevels = 34;
+
+    for (let iy = 0; iy < yLevels; iy++) {
+        const y = -1.05 + 2.30 * (iy / (yLevels - 1));
+        const ring = [];
+        const scanSteps = 160;
+
+        for (let ia = 0; ia < scanSteps; ia++) {
+            const theta = (ia / scanSteps) * Math.PI * 2;
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+
+            let low = 0.0, high = 1.5, found = false;
+            for (let step = 0; step < 16; step++) {
+                const r = (low + high) * 0.5;
+                const x = r * cosT;
+                const z = r * sinT * 0.65;
+                const val = Math.pow(x * x + 2.25 * z * z + y * y - 1.0, 3) - (x * x) * Math.pow(y, 3) - 0.1125 * (z * z) * Math.pow(y, 3);
+                if (val < 0) {
+                    low = r;
+                    found = true;
+                } else {
+                    high = r;
+                }
+            }
+            if (found && low > 0.05) {
+                const r = (low + high) * 0.5;
+                ring.push({ x: r * cosT * HEART_SCALE, y: -y * HEART_SCALE, z: r * sinT * 0.65 * HEART_SCALE });
+            }
+        }
+
+        if (ring.length > 2) {
+            const filtered = [ring[0]];
+            const minDist = HEART_SCALE * 0.090;
+            for (let i = 1; i < ring.length; i++) {
+                const pt = ring[i];
+                const last = filtered[filtered.length - 1];
+                if (Math.hypot(pt.x - last.x, pt.z - last.z) >= minDist) {
+                    filtered.push(pt);
+                }
+            }
+            for (let idx = 0; idx < filtered.length; idx++) {
+                const pt = filtered[idx];
+                heartPoints.push({
+                    x: pt.x,
+                    y: pt.y,
+                    z: pt.z,
+                    charIdx: ((iy * 17 - idx) % FULL_TEXT.length + FULL_TEXT.length) % FULL_TEXT.length
+                });
+            }
+        }
+    }
+}
+
+initScene();
+window.addEventListener('resize', initScene);
+
+let angleY = 0.35;
+let timeVal = 0.0;
+const startTime = performance.now();
+
+const REVEAL_TIME = 2.6;
+const HOLD_TIME = 3.8;
+const DISSOLVE_TIME = 1.0;
+const TOTAL_INTRO = REVEAL_TIME + HOLD_TIME + DISSOLVE_TIME;
+
+let sparksSpawned = false;
+let lastPulseBeat = false;
+
+function render() {
+    const elapsed = (performance.now() - startTime) / 1000.0;
+
+    ctx.fillStyle = '#050509';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // 1. Звёзды
+    for (let i = 0; i < stars.length; i++) {
+        const star = stars[i];
+        star.z -= 1.0;
+        if (star.z <= 1) star.z = 1000;
+        const k = 340.0 / star.z;
+        const sx = star.x * k + WIDTH / 2;
+        const sy = star.y * k + HEIGHT / 2;
+        if (sx >= 0 && sx <= WIDTH && sy >= 0 && sy <= HEIGHT) {
+            const brightness = 1 - star.z / 1000;
+            const radius = Math.max(1, 2.2 * brightness);
+            ctx.fillStyle = `rgba(220, 220, 235, ${brightness * 0.85})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // 2. Снегопад
+    const snowIntensity = elapsed < TOTAL_INTRO ? 0.50 : Math.min(1.0, 0.50 + (elapsed - TOTAL_INTRO) * 0.5);
+    for (let i = 0; i < snowflakes.length; i++) {
+        const sf = snowflakes[i];
+        sf.y += sf.speedY;
+        sf.phase += sf.freq;
+        sf.x += Math.sin(sf.phase) * sf.drift;
+
+        if (sf.y > HEIGHT + 10) {
+            sf.y = -15 - Math.random() * 25;
+            sf.x = Math.random() * WIDTH;
+        }
+        if (sf.x < -10) sf.x = WIDTH + 10;
+        else if (sf.x > WIDTH + 10) sf.x = -10;
+
+        ctx.fillStyle = `rgba(245, 245, 255, ${sf.alpha * snowIntensity})`;
+        ctx.beginPath();
+        ctx.arc(sf.x, sf.y, sf.radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    const projected = [];
+
+    // ФАЗА 1: Надпись + Скрипка + Смычок
+    if (elapsed < TOTAL_INTRO) {
+        const tiltY = Math.sin(elapsed * 1.1) * 0.14;
+        const cosT = Math.cos(tiltY);
+        const sinT = Math.sin(tiltY);
+        const wave = (elapsed / REVEAL_TIME) * 1.18;
+
+        let dissolve = 0.0;
+        if (elapsed > REVEAL_TIME + HOLD_TIME) {
+            dissolve = (elapsed - (REVEAL_TIME + HOLD_TIME)) / DISSOLVE_TIME;
+            if (!sparksSpawned) {
+                sparksSpawned = true;
+                for (let i = 0; i < 420; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 5.0 + Math.random() * 23.0;
+                    sparks.push({
+                        x: WIDTH / 2 + (Math.random() - 0.5) * WIDTH * 0.84,
+                        y: HEIGHT / 2 + (Math.random() - 0.5) * 340,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        life: 1.0,
+                        decay: 0.011 + Math.random() * 0.013
+                    });
+                }
+            }
+        }
+
+        const introFade = 1.0 - dissolve;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < floatingHearts.length; i++) {
+            const fh = floatingHearts[i];
+            fh.y -= fh.speedY;
+            fh.x += Math.sin(timeVal * 1.6 + fh.sway) * 0.7;
+            if (fh.y < -30) {
+                fh.y = HEIGHT + 20;
+                fh.x = WIDTH * (0.05 + Math.random() * 0.9);
+            }
+            const hAlpha = (0.40 + 0.40 * Math.sin(timeVal * 2.5 + fh.sway)) * introFade;
+            if (hAlpha > 0.03) {
+                ctx.font = `bold ${fh.size}px Consolas, monospace`;
+                ctx.fillStyle = softPink(hAlpha);
+                ctx.fillText(fh.char, fh.x, fh.y);
+            }
+        }
+
+        if (elapsed > 1.3 && elapsed < REVEAL_TIME + HOLD_TIME && Math.random() < 0.34) {
+            musicNotes.push({
+                x: WIDTH / 2 + contactX + (Math.random() - 0.5) * 100,
+                y: HEIGHT / 2 + contactY + (Math.random() - 0.5) * 50,
+                vx: -1.5 + Math.random() * 3.3,
+                vy: -2.8 + Math.random() * 1.5,
+                life: 1.0,
+                char: ["♪", "♫", "♬", "♩"][Math.floor(Math.random() * 4)]
+            });
+        }
+
+        const timeShiftText = Math.floor(timeVal * 2.5);
+        const dissolveSq = dissolve * dissolve;
+        const fov = 680.0;
+        const zOffset = 600.0;
+
+        // 1. Текст 1-го слайда
+        for (let i = 0; i < textPoints.length; i++) {
+            const p = textPoints[i];
+            let localAppear = (wave - p.prog) * 6.5;
+            if (localAppear <= 0.01) continue;
+            if (localAppear > 1.0) localAppear = 1.0;
+
+            const ease = 1.0 - Math.pow(1.0 - localAppear, 3);
+            const px = p.x + p.vx * dissolveSq;
+            const py = p.y + p.vy * dissolveSq;
+            const pz = p.z + (1.0 - ease) * 400.0 + p.vz * dissolveSq;
+
+            const rx = px * cosT - pz * sinT;
+            const rz = pz * cosT + px * sinT;
+            const denom = fov + rz + zOffset;
+            if (denom <= 10.0) continue;
+            const persp = fov / denom;
+
+            const sx = rx * persp + WIDTH / 2;
+            const sy = py * persp + HEIGHT / 2;
+            const brightness = ease * (1.0 - dissolve);
+            const char = FULL_TEXT[(p.charIdx + timeShiftText) % FULL_TEXT.length];
+            projected.push({ rz, sx, sy, persp, char, alpha: brightness, kind: 0 });
+        }
+
+        // 2. Скрипка
+        for (let i = 0; i < violinPoints.length; i++) {
+            const vp = violinPoints[i];
+            let localAppear = (wave - vp.prog * 0.95) * 5.5;
+            if (localAppear <= 0.01) continue;
+            if (localAppear > 1.0) localAppear = 1.0;
+
+            const ease = 1.0 - Math.pow(1.0 - localAppear, 3);
+            const floatY = Math.sin(elapsed * 2.4 + vp.x * 0.008) * 4.5;
+
+            const px = vp.x + vp.vx * dissolveSq;
+            const py = vp.y + floatY + vp.vy * dissolveSq;
+            const pz = vp.z + (1.0 - ease) * 440.0 + vp.vz * dissolveSq;
+
+            const rx = px * cosT - pz * sinT;
+            const rz = pz * cosT + px * sinT;
+            const denom = fov + rz + zOffset;
+            if (denom <= 10.0) continue;
+            const persp = fov / denom;
+
+            const sx = rx * persp + WIDTH / 2;
+            const sy = py * persp + HEIGHT / 2;
+            const brightness = ease * (1.0 - dissolve) * vp.valBoost;
+            projected.push({ rz, sx, sy, persp, char: vp.char, alpha: brightness, kind: 1 });
+        }
+
+        // 3. Смычок
+        const bowStroke = elapsed > 1.3 ? Math.sin(elapsed * 3.8) * 48.0 : 0.0;
+        const strokeDx = bowStroke * cosB;
+        const strokeDy = bowStroke * sinB;
+
+        for (let i = 0; i < bowPoints.length; i++) {
+            const bp = bowPoints[i];
+            let localAppear = (wave - bp.prog * 0.95) * 5.5;
+            if (localAppear <= 0.01) continue;
+            if (localAppear > 1.0) localAppear = 1.0;
+
+            const ease = 1.0 - Math.pow(1.0 - localAppear, 3);
+            const floatY = Math.sin(elapsed * 2.4 + bp.x * 0.008) * 4.5;
+
+            const px = bp.x + strokeDx + bp.vx * dissolveSq;
+            const py = bp.y + strokeDy + floatY + bp.vy * dissolveSq;
+            const pz = bp.z + (1.0 - ease) * 440.0 + bp.vz * dissolveSq;
+
+            const rx = px * cosT - pz * sinT;
+            const rz = pz * cosT + px * sinT;
+            const denom = fov + rz + zOffset;
+            if (denom <= 10.0) continue;
+            const persp = fov / denom;
+
+            const sx = rx * persp + WIDTH / 2;
+            const sy = py * persp + HEIGHT / 2;
+            const brightness = ease * (1.0 - dissolve) * bp.valBoost;
+            projected.push({ rz, sx, sy, persp, char: bp.char, alpha: brightness, kind: 1 });
+        }
+
+    // ФАЗА 2: 3D-сердце + падающие сердечки + мерцание + орбиты + нижняя надпись
+    } else {
+        const heartElapsed = elapsed - TOTAL_INTRO;
+        const heartAppear = Math.min(1.0, heartElapsed / 1.1);
+        const easeH = 1.0 - Math.pow(1.0 - heartAppear, 3);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Падающие сверху вниз маленькие сердечки
+        for (let i = 0; i < fallingHearts2.length; i++) {
+            const fh2 = fallingHearts2[i];
+            fh2.y += fh2.speedY;
+            fh2.phase += fh2.freq;
+            fh2.x += Math.sin(fh2.phase) * fh2.drift;
+
+            if (fh2.y > HEIGHT + 25) {
+                fh2.y = -20 - Math.random() * 40;
+                fh2.x = WIDTH * (0.02 + Math.random() * 0.96);
+            }
+
+            const valFh = Math.min(1.0, fh2.alpha * easeH);
+            if (valFh > 0.04) {
+                ctx.font = `bold ${fh2.size}px Consolas, monospace`;
+                ctx.fillStyle = softPink(valFh);
+                ctx.fillText(fh2.char, fh2.x, fh2.y);
+            }
+        }
+
+        // Мерцающие звёздочки-блики
+        for (let i = 0; i < twinkles2.length; i++) {
+            const twk = twinkles2[i];
+            twk.phase += twk.speed;
+            const twVal = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(twk.phase))) * easeH;
+            if (twVal > 0.05) {
+                ctx.font = `bold ${twk.size}px Consolas, monospace`;
+                ctx.fillStyle = softPink(twVal);
+                ctx.fillText(twk.char, twk.x, twk.y);
+            }
+        }
+
+        // Орбитальные частицы
+        for (let i = 0; i < orbitParticles.length; i++) {
+            const op = orbitParticles[i];
+            op.angle += op.speed;
+            const ox = Math.cos(op.angle) * op.radius;
+            const oz = Math.sin(op.angle) * op.radius;
+            const oy = op.yOffset + Math.sin(op.angle) * op.radius * op.tilt;
+
+            const perspO = 650.0 / (650.0 + oz + 560.0);
+            const osx = ox * perspO + WIDTH / 2;
+            const osy = oy * perspO + HEIGHT / 2 - 55;
+
+            const depthO = Math.max(0.3, Math.min(1.0, (250.0 - oz) / 500.0));
+            const orad = Math.max(1.2, op.size * perspO * 1.4);
+            ctx.fillStyle = softPink(depthO * easeH);
+            ctx.beginPath();
+            ctx.arc(osx, osy, orad, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Пульсация сердца + выброс искр
+        const pulseWave = Math.sin(timeVal * 4.5);
+        const beat = (1.0 + 0.055 * pulseWave) * (0.25 + 0.75 * easeH);
+
+        if (pulseWave > 0.90 && !lastPulseBeat && easeH > 0.8) {
+            lastPulseBeat = true;
+            for (let i = 0; i < 55; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 3.5 + Math.random() * 11.0;
+                sparks.push({
+                    x: WIDTH / 2 + Math.cos(ang) * HEART_SCALE * 0.6,
+                    y: HEIGHT / 2 - 55 + Math.sin(ang) * HEART_SCALE * 0.6,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    life: 1.0,
+                    decay: 0.014 + Math.random() * 0.014
+                });
+            }
+        } else if (pulseWave < 0.5) {
+            lastPulseBeat = false;
+        }
+
+        const cosY = Math.cos(angleY);
+        const sinY = Math.sin(angleY);
+        const timeShiftHeart = Math.floor(timeVal * 4);
+        const fov = 640.0;
+        const zOffset = 540.0;
+
+        for (let i = 0; i < heartPoints.length; i++) {
+            const p = heartPoints[i];
+            const px = p.x * beat;
+            const py = p.y * beat;
+            const pz = p.z * beat;
+
+            const rx = px * cosY - pz * sinY;
+            const rz = pz * cosY + px * sinY;
+            const persp = fov / (fov + rz + zOffset);
+
+            const sx = rx * persp + WIDTH / 2;
+            const sy = py * persp + HEIGHT / 2 - 60;
+
+            const char = FULL_TEXT[(p.charIdx + timeShiftHeart) % FULL_TEXT.length];
+            projected.push({ rz, sx, sy, persp, char, alpha: easeH, kind: 2 });
+        }
+
+        angleY += 0.016;
+
+        // Нижняя надпись 2-го слайда
+        const capWave = Math.max(0.0, (heartElapsed - 0.35) / 1.8) * 1.15;
+        if (capWave > 0.01) {
+            const tiltC = Math.sin(timeVal * 1.1) * 0.08;
+            const cosTc = Math.cos(tiltC);
+            const sinTc = Math.sin(tiltC);
+            const timeShiftCap = Math.floor(timeVal * 2.5);
+            const fovC = 680.0;
+            const zOffC = 600.0;
+
+            for (let i = 0; i < caption2Points.length; i++) {
+                const cp = caption2Points[i];
+                let locApp = (capWave - cp.prog) * 6.5;
+                if (locApp <= 0.01) continue;
+                if (locApp > 1.0) locApp = 1.0;
+                const easeC = 1.0 - Math.pow(1.0 - locApp, 3);
+
+                const px = cp.x;
+                const py = cp.y;
+                const pz = (1.0 - easeC) * 320.0;
+
+                const rx = px * cosTc - pz * sinTc;
+                const rz = pz * cosTc + px * sinTc;
+                const perspC = fovC / (fovC + rz + zOffC);
+
+                const sx = rx * perspC + WIDTH / 2;
+                const sy = py * perspC + HEIGHT / 2;
+
+                const char = FULL_TEXT[(cp.charIdx + timeShiftCap) % FULL_TEXT.length];
+                projected.push({ rz, sx, sy, persp: perspC, char, alpha: easeC, kind: 0 });
+            }
+        }
+    }
+
+    // Ноты
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = musicNotes.length - 1; i >= 0; i--) {
+        const mn = musicNotes[i];
+        mn.x += mn.vx + Math.sin(timeVal * 3 + mn.y * 0.05) * 0.5;
+        mn.y += mn.vy;
+        mn.life -= 0.016;
+        if (mn.life <= 0) {
+            musicNotes.splice(i, 1);
+            continue;
+        }
+        ctx.font = 'bold 22px Consolas, monospace';
+        ctx.fillStyle = softPink(mn.life);
+        ctx.fillText(mn.char, mn.x, mn.y);
+    }
+
+    // Искры
+    for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.95;
+        sp.vy *= 0.95;
+        sp.life -= sp.decay;
+        if (sp.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+        }
+        ctx.fillStyle = softPink(sp.life);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, Math.max(1, 3.2 * sp.life), 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Сортировка 3D-точек по глубине
+    projected.sort((a, b) => b.rz - a.rz);
+
+    for (let i = 0; i < projected.length; i++) {
+        const item = projected[i];
+        let fontSize = 14;
+        let val = 1.0;
+        let weight = 'normal';
+
+        if (item.kind === 0) {
+            fontSize = Math.max(10, Math.min(20, Math.floor(14 * item.persp)));
+            val = Math.min(1.0, item.alpha);
+            weight = 'normal';
+        } else if (item.kind === 1) {
+            const depthNorm = Math.max(0.55, Math.min(1.0, (90.0 - item.rz) / 140.0));
+            fontSize = Math.max(10, Math.min(19, Math.floor(13 * item.persp)));
+            val = Math.min(1.0, (0.35 + depthNorm * 0.65) * item.alpha);
+            weight = 'bold';
+        } else {
+            const depthNorm = Math.max(0.0, Math.min(1.0, (190.0 - item.rz) / 380.0));
+            fontSize = Math.max(14, Math.min(36, Math.floor(20 * item.persp * 1.25)));
+            val = Math.min(1.0, (0.32 + depthNorm * 0.68) * item.alpha);
+            weight = 'bold';
+        }
+
+        if (val <= 0.03) continue;
+
+        ctx.font = `${weight} ${fontSize}px Consolas, "Courier New", monospace`;
+        ctx.fillStyle = softPink(val);
+        ctx.fillText(item.char, item.sx, item.sy);
+    }
+
+    // Быстрый аппаратный Bloom-эффект
+    glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+    glowCtx.drawImage(canvas, 0, 0, glowCanvas.width, glowCanvas.height);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.42;
+    ctx.filter = 'blur(8px)';
+    ctx.drawImage(glowCanvas, 0, 0, WIDTH, HEIGHT);
+    ctx.restore();
+
+    timeVal += 0.025;
+    requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
